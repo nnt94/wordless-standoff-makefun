@@ -98,6 +98,10 @@ circle(512, 268, 182, C.sun);
 circle(512, 268, 128, [255, 250, 222]);
 line(512, 86, 512, 450, 13, C.sunRing);
 line(330, 268, 694, 268, 13, C.sunRing);
+for (const s of [-1, 1]) { // curtains tie the round window to the living room
+  poly([[512 + s * 196, 92], [512 + s * 120, 92], [512 + s * 168, 300], [512 + s * 206, 452], [512 + s * 150, 452], [512 + s * 128, 300]], [150, 52, 52]);
+  line(512 + s * 150, 110, 512 + s * 158, 440, 7, [116, 36, 40], 0.8);
+}
 for (const [x, y] of [[180, 120], [844, 120], [120, 430], [904, 430]] as Pt[])
   poly([[512, 268], [x - 60, y], [x + 60, y]], [255, 240, 190], 0.16); // light shafts
 // low sofa back behind the rug: this duel happens in a living room
@@ -154,16 +158,25 @@ line(vx + 48, vy - 34, vx + 104, vy - 16, 13, C.ink);     // angry brows
 line(vx + 168, vy - 34, vx + 114, vy - 16, 13, C.ink);
 line(vx + 84, vy + 58, vx + 146, vy + 52, 9, C.ink);      // flat grim mouth
 // cowboy hat worn on top, brim pulled low over the brows
-poly([[vx + 6, vy - 52], [vx + 34, vy - 138], [vx + 118, vy - 144], [vx + 146, vy - 52]], C.hat);
-poly([[vx + 14, vy - 76], [vx + 138, vy - 78], [vx + 146, vy - 52], [vx + 6, vy - 52]], C.hatDark);
-ellipse(vx + 76, vy - 48, 132, 27, C.hat);
-ring(vx + 76, vy - 48, 132, 27, 6, C.hatDark, 0.75);
+poly([[vx + 16, vy - 52], [vx + 40, vy - 162], [vx + 112, vy - 168], [vx + 136, vy - 52]], C.hat);
+poly([[vx + 24, vy - 80], [vx + 128, vy - 82], [vx + 136, vy - 52], [vx + 16, vy - 52]], C.hatDark);
+ellipse(vx + 76, vy - 48, 118, 24, C.hat);
+ring(vx + 76, vy - 48, 118, 24, 6, C.hatDark, 0.75);
+// sheriff star pinned to the shell
+{
+  const star: Pt[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 13 : 30;
+    star.push([vx - 34 + Math.cos(a) * r, vy + 66 + Math.sin(a) * r]);
+  }
+  poly(star, [250, 196, 44]); circle(vx - 34, vy + 66, 8, C.hatDark);
+}
 // side brush spread like fingers over the holster, clear of the tumbleweed
 const bx = vx + 172, by = vy + 128;
 for (let i = 0; i < 7; i++) {
   const ang = (-64 + i * 22) * Math.PI / 180;
-  line(bx, by, bx + Math.cos(ang) * 68, by + Math.sin(ang) * 68, 9, C.vacAccent);
-  circle(bx + Math.cos(ang) * 72, by + Math.sin(ang) * 72, 8, C.vacAccent);
+  line(bx, by, bx + Math.cos(ang) * 56, by + Math.sin(ang) * 56, 9, C.vacAccent);
+  circle(bx + Math.cos(ang) * 60, by + Math.sin(ang) * 60, 8, C.vacAccent);
 }
 circle(bx, by, 21, C.ink); circle(bx, by, 10, C.vacAccent);
 
@@ -182,6 +195,8 @@ ring(sx - 150, 786, 34, 34, 7, C.ink, 0.5);
 poly([[sx - 58, 470], [sx + 62, 470], [sx + 62, 540], [sx - 58, 540]], C.sockStripe); // cuff stripes
 poly([[sx - 58, 500], [sx + 62, 500], [sx + 62, 518], [sx - 58, 518]], C.cream);
 poly([[sx - 150, 756], [sx - 96, 744], [sx - 92, 838], [sx - 150, 830]], C.sockStripe, 0.9); // toe cap
+poly([[sx + 30, 716], [sx + 92, 762], [sx + 86, 828], [sx + 34, 834]], [232, 214, 182]); // heel patch
+for (let i = 0; i < 5; i++) line(sx + 38 + i * 11, 728 + i * 9, sx + 46 + i * 11, 736 + i * 9, 4, C.ink, 0.55); // stitches
 // bandana tied round the cuff, knot flying
 poly([[sx - 62, 452], [sx + 66, 452], [sx + 66, 484], [sx - 62, 484]], C.bandana);
 poly([[sx + 62, 458], [sx + 132, 430], [sx + 118, 492], [sx + 64, 484]], C.bandana);
@@ -205,7 +220,7 @@ for (const [x, y, s] of [[470, 566, 1], [640, 512, 0.9]] as [number, number, num
 }
 for (const [x, y, r] of [[150, 856, 30], [206, 884, 22], [884, 850, 28], [826, 882, 20], [512, 906, 24]] as [number, number, number][])
   circle(x, y, r, C.dust, 0.55);
-const tx = 512, ty = 892;                                 // lint tumbleweed mid-street, low
+const tx = 548, ty = 918;                                 // lint tumbleweed mid-street, low
 for (let i = 0; i < 26; i++) {
   const a1 = i * 2.39996, r1 = 12 + (i % 5) * 8;
   const a2 = a1 + 1.9, r2 = 17 + ((i + 2) % 5) * 7;
