@@ -93,13 +93,18 @@ function outlinePoly(pts: Pt[], thick: number, c: RGB, a = 1) {
 
 // ---------- backdrop: wall, noon-sun window, floor ----------
 vGradient(0, 640, C.wallTop, C.wallBot);
-circle(512, 296, 226, C.sunRing);
-circle(512, 296, 208, C.sun);
-circle(512, 296, 150, [255, 250, 222]);
-line(512, 88, 512, 504, 14, C.sunRing);
-line(304, 296, 720, 296, 14, C.sunRing);
+circle(512, 268, 198, C.sunRing);
+circle(512, 268, 182, C.sun);
+circle(512, 268, 128, [255, 250, 222]);
+line(512, 86, 512, 450, 13, C.sunRing);
+line(330, 268, 694, 268, 13, C.sunRing);
 for (const [x, y] of [[180, 120], [844, 120], [120, 430], [904, 430]] as Pt[])
-  poly([[512, 296], [x - 60, y], [x + 60, y]], [255, 240, 190], 0.16); // light shafts
+  poly([[512, 268], [x - 60, y], [x + 60, y]], [255, 240, 190], 0.16); // light shafts
+// low sofa back behind the rug: this duel happens in a living room
+poly([[196, 668], [828, 668], [828, 560], [196, 560]], [74, 96, 102]);
+for (const cx of [300, 512, 724]) ellipse(cx, 604, 104, 52, [88, 112, 118]);
+line(196, 560, 828, 560, 10, [58, 78, 84]);
+ellipse(196, 620, 34, 62, [66, 88, 94]); ellipse(828, 620, 34, 62, [66, 88, 94]);
 vGradient(640, H, C.floor, C.floorDark);
 for (let i = -6; i <= 6; i++) line(512 + i * 46, 640, 512 + i * 190, H, 5, C.floorDark, 0.55);
 for (const y of [700, 790, 900]) line(0, y, W, y, 4, C.floorDark, 0.4);
@@ -131,36 +136,36 @@ ellipse(292, 846, 208, 40, C.shadow, 0.4);
 ellipse(736, 852, 150, 34, C.shadow, 0.4);
 
 // ---------- left rival: robot vacuum gunslinger ----------
-const vx = 292, vy = 730;
-ellipse(vx, vy + 62, 196, 96, C.vacBody);                 // round body, slight perspective
-ellipse(vx, vy + 30, 196, 92, C.vacTop);
-ellipse(vx, vy + 16, 158, 70, [122, 152, 162]);
-ring(vx, vy + 44, 196, 94, 10, C.ink, 0.55);              // bumper rim
-circle(vx - 62, vy - 28, 46, C.vacBody);                  // lidar turret
-circle(vx - 62, vy - 40, 34, C.vacAccent);
-circle(vx - 62, vy - 40, 13, C.ink);
-for (let i = 0; i < 5; i++) circle(vx - 130 + i * 34, vy + 78, 7, C.vacAccent); // status lights
-// cowboy hat, tilted low
-ellipse(vx + 66, vy - 96, 128, 30, C.hat);
-poly([[vx + 2, vy - 98], [vx + 26, vy - 176], [vx + 106, vy - 182], [vx + 130, vy - 98]], C.hat);
-poly([[vx + 8, vy - 118], [vx + 124, vy - 120], [vx + 130, vy - 98], [vx + 2, vy - 98]], C.hatDark);
-ring(vx + 66, vy - 96, 128, 30, 6, C.hatDark, 0.7);
-// glaring eyes under the brim, locked on the sock
-for (const ex of [vx + 92, vx + 152]) {
-  circle(ex, vy - 34, 27, C.white); circle(ex + 11, vy - 32, 12, C.ink);
-  circle(ex + 15, vy - 37, 4, C.white);
+const vx = 272, vy = 716;
+ellipse(vx, vy + 84, 188, 88, C.vacBody);                 // thick round body, side wall visible
+ellipse(vx, vy + 44, 188, 86, C.vacTop);
+ellipse(vx, vy + 28, 150, 64, [126, 156, 166]);
+ring(vx, vy + 62, 188, 88, 9, C.ink, 0.5);                // bumper rim
+circle(vx - 96, vy - 6, 38, C.vacBody);                   // lidar turret
+circle(vx - 96, vy - 16, 27, C.vacAccent);
+circle(vx - 96, vy - 16, 10, C.ink);
+for (let i = 0; i < 4; i++) circle(vx - 140 + i * 32, vy + 104, 7, C.vacAccent); // status lights
+// glaring eyes on the front face, locked on the sock
+for (const ex of [vx + 78, vx + 138]) {
+  circle(ex, vy + 6, 28, C.white); circle(ex + 12, vy + 8, 12, C.ink);
+  circle(ex + 16, vy + 3, 4, C.white);
 }
-line(vx + 62, vy - 74, vx + 118, vy - 56, 13, C.ink);     // angry brows
-line(vx + 182, vy - 74, vx + 128, vy - 56, 13, C.ink);
-line(vx + 96, vy + 26, vx + 158, vy + 20, 9, C.ink);      // flat grim mouth
-// side brush spread like fingers over the holster
-const bx = vx + 196, by = vy + 96;
+line(vx + 48, vy - 34, vx + 104, vy - 16, 13, C.ink);     // angry brows
+line(vx + 168, vy - 34, vx + 114, vy - 16, 13, C.ink);
+line(vx + 84, vy + 58, vx + 146, vy + 52, 9, C.ink);      // flat grim mouth
+// cowboy hat worn on top, brim pulled low over the brows
+poly([[vx + 6, vy - 52], [vx + 34, vy - 138], [vx + 118, vy - 144], [vx + 146, vy - 52]], C.hat);
+poly([[vx + 14, vy - 76], [vx + 138, vy - 78], [vx + 146, vy - 52], [vx + 6, vy - 52]], C.hatDark);
+ellipse(vx + 76, vy - 48, 132, 27, C.hat);
+ring(vx + 76, vy - 48, 132, 27, 6, C.hatDark, 0.75);
+// side brush spread like fingers over the holster, clear of the tumbleweed
+const bx = vx + 172, by = vy + 128;
 for (let i = 0; i < 7; i++) {
-  const ang = (-70 + i * 24) * Math.PI / 180;
-  line(bx, by, bx + Math.cos(ang) * 86, by + Math.sin(ang) * 86, 9, C.vacAccent);
-  circle(bx + Math.cos(ang) * 90, by + Math.sin(ang) * 90, 8, C.vacAccent);
+  const ang = (-64 + i * 22) * Math.PI / 180;
+  line(bx, by, bx + Math.cos(ang) * 68, by + Math.sin(ang) * 68, 9, C.vacAccent);
+  circle(bx + Math.cos(ang) * 72, by + Math.sin(ang) * 72, 8, C.vacAccent);
 }
-circle(bx, by, 22, C.ink); circle(bx, by, 11, C.vacAccent);
+circle(bx, by, 21, C.ink); circle(bx, by, 10, C.vacAccent);
 
 // ---------- right rival: one stubborn sock, standing its ground ----------
 const sx = 742;
@@ -185,28 +190,29 @@ circle(sx + 66, 468, 15, [28, 84, 86]);
 circle(sx - 18, 596, 30, C.white); circle(sx - 30, 598, 13, C.ink); circle(sx - 34, 592, 4, C.white);
 line(sx - 58, 548, sx + 16, 566, 14, C.ink);
 line(sx - 44, 664, sx + 8, 652, 10, C.ink);               // stubborn flat mouth
-line(sx - 78, 622, sx + 66, 686, 26, C.sock);             // crossed arms
-line(sx - 78, 622, sx + 66, 686, 26, C.ink, 0.18);
-line(sx + 70, 618, sx - 66, 690, 26, C.sock);
-line(sx + 70, 618, sx - 66, 690, 26, C.ink, 0.18);
-circle(sx + 70, 686, 17, C.sock); circle(sx - 70, 690, 17, C.sock);
+line(sx - 78, 622, sx + 66, 686, 32, C.ink, 0.65);        // crossed arms, outlined
+line(sx - 78, 622, sx + 66, 686, 22, C.sock);
+line(sx + 70, 618, sx - 66, 690, 32, C.ink, 0.65);
+line(sx + 70, 618, sx - 66, 690, 22, [238, 226, 200]);
+circle(sx + 70, 686, 18, C.ink, 0.65); circle(sx + 70, 686, 13, C.sock);
+circle(sx - 70, 690, 18, C.ink, 0.65); circle(sx - 70, 690, 13, C.sock);
 
 // ---------- tension: eye-line spark, sweat, dust, lint tumbleweed ----------
-poly([[512, 600], [486, 652], [508, 650], [482, 706], [544, 640], [518, 642], [540, 600]], [250, 196, 44]);
-for (const [x, y, s] of [[452, 560, 1], [566, 548, 0.8], [636, 566, 0.9]] as [number, number, number][]) {
+poly([[524, 612], [502, 656], [520, 654], [498, 700], [550, 644], [528, 646], [546, 612]], [250, 196, 44]);
+for (const [x, y, s] of [[470, 566, 1], [640, 512, 0.9]] as [number, number, number][]) {
   poly([[x, y - 26 * s], [x + 15 * s, y + 8 * s], [x - 15 * s, y + 8 * s]], C.sweat);
   circle(x, y + 10 * s, 15 * s, C.sweat);
 }
 for (const [x, y, r] of [[150, 856, 30], [206, 884, 22], [884, 850, 28], [826, 882, 20], [512, 906, 24]] as [number, number, number][])
   circle(x, y, r, C.dust, 0.55);
-const tx = 512, ty = 838;                                 // lint tumbleweed mid-street
+const tx = 512, ty = 892;                                 // lint tumbleweed mid-street, low
 for (let i = 0; i < 26; i++) {
-  const a1 = i * 2.39996, r1 = 14 + (i % 5) * 9;
-  const a2 = a1 + 1.9, r2 = 20 + ((i + 2) % 5) * 8;
+  const a1 = i * 2.39996, r1 = 12 + (i % 5) * 8;
+  const a2 = a1 + 1.9, r2 = 17 + ((i + 2) % 5) * 7;
   line(tx + Math.cos(a1) * r1, ty + Math.sin(a1) * r1 * 0.82,
        tx + Math.cos(a2) * r2, ty + Math.sin(a2) * r2 * 0.82, 5, C.lint, 0.9);
 }
-for (const dx of [-86, -64, 64, 86]) ring(tx + dx, ty + 6, 16, 12, 4, C.dust, 0.8); // motion puffs
+for (const dx of [-78, -58, 58, 78]) ring(tx + dx, ty + 6, 14, 10, 4, C.dust, 0.8); // motion puffs
 
 // vignette
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
