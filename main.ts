@@ -1,0 +1,253 @@
+// Wordless Standoff: Robot Vacuum vs. One Stubborn Sock
+// A program that draws one wordless visual-comedy picture, offline, with no
+// dependencies: a tiny software rasteriser plus a PNG encoder written here.
+// Output: /output/entry.png (override with ENTRY_OUT), 1024x1024, no text.
+//
+// Scene idea: high noon on the living-room rug. The rug is the western main
+// street in perspective, a round window is the noon sun, a ball of lint rolls
+// between the rivals like a tumbleweed. Left: a round robot vacuum in a
+// cowboy hat, side-brush bristles spread like a gunslinger's fingers hovering
+// over the holster. Right: one lone sock standing its ground, arms crossed,
+// bandana on, glaring back. Sweat, dust puffs and long shadows do the talking.
+
+import { deflateSync } from 'node:zlib';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+const W = 1024, H = 1024;
+const px = new Uint8Array(W * H * 3);
+
+type RGB = [number, number, number];
+const C = {
+  wallTop: [250, 222, 168] as RGB, wallBot: [233, 168, 104] as RGB,
+  sun: [255, 244, 196] as RGB, sunRing: [214, 132, 66] as RGB,
+  floor: [150, 96, 58] as RGB, floorDark: [122, 74, 42] as RGB,
+  rug: [166, 44, 44] as RGB, rugDark: [128, 30, 34] as RGB,
+  cream: [246, 231, 199] as RGB, teal: [38, 110, 112] as RGB,
+  ink: [43, 32, 28] as RGB, white: [255, 252, 246] as RGB,
+  vacBody: [52, 74, 84] as RGB, vacTop: [96, 128, 140] as RGB,
+  vacAccent: [240, 150, 52] as RGB, hat: [146, 96, 52] as RGB,
+  hatDark: [110, 68, 36] as RGB, sock: [248, 240, 222] as RGB,
+  sockStripe: [204, 52, 52] as RGB, bandana: [38, 110, 112] as RGB,
+  dust: [238, 214, 170] as RGB, sweat: [96, 178, 230] as RGB,
+  lint: [196, 164, 116] as RGB, shadow: [70, 36, 24] as RGB,
+};
+
+function blend(x: number, y: number, c: RGB, a = 1) {
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const i = (y * W + x) * 3;
+  px[i] = px[i] * (1 - a) + c[0] * a;
+  px[i + 1] = px[i + 1] * (1 - a) + c[1] * a;
+  px[i + 2] = px[i + 2] * (1 - a) + c[2] * a;
+}
+function vGradient(y0: number, y1: number, top: RGB, bot: RGB) {
+  for (let y = y0; y < y1; y++) {
+    const t = (y - y0) / Math.max(1, y1 - y0);
+    const c: RGB = [top[0] + (bot[0] - top[0]) * t, top[1] + (bot[1] - top[1]) * t, top[2] + (bot[2] - top[2]) * t];
+    for (let x = 0; x < W; x++) blend(x, y, c);
+  }
+}
+function ellipse(cx: number, cy: number, rx: number, ry: number, c: RGB, a = 1) {
+  for (let y = Math.floor(cy - ry); y <= cy + ry; y++)
+    for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+      const dx = (x - cx) / rx, dy = (y - cy) / ry;
+      if (dx * dx + dy * dy <= 1) blend(x, y, c, a);
+    }
+}
+function circle(cx: number, cy: number, r: number, c: RGB, a = 1) { ellipse(cx, cy, r, r, c, a); }
+function ring(cx: number, cy: number, rx: number, ry: number, thick: number, c: RGB, a = 1) {
+  for (let y = Math.floor(cy - ry - thick); y <= cy + ry + thick; y++)
+    for (let x = Math.floor(cx - rx - thick); x <= cx + rx + thick; x++) {
+      const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
+      if (Math.abs(d - 1) * Math.min(rx, ry) <= thick / 2) blend(x, y, c, a);
+    }
+}
+type Pt = [number, number];
+function poly(pts: Pt[], c: RGB, a = 1) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(W - 1, Math.ceil(Math.max(...xs)));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(H - 1, Math.ceil(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) blend(x, y, c, a);
+  }
+}
+function line(x0: number, y0: number, x1: number, y1: number, thick: number, c: RGB, a = 1) {
+  const r = thick / 2, len2 = (x1 - x0) ** 2 + (y1 - y0) ** 2 || 1;
+  for (let y = Math.floor(Math.min(y0, y1) - r); y <= Math.max(y0, y1) + r; y++)
+    for (let x = Math.floor(Math.min(x0, x1) - r); x <= Math.max(x0, x1) + r; x++) {
+      const t = Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / len2));
+      if (Math.hypot(x - (x0 + t * (x1 - x0)), y - (y0 + t * (y1 - y0))) <= r) blend(x, y, c, a);
+    }
+}
+function outlinePoly(pts: Pt[], thick: number, c: RGB, a = 1) {
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
+    line(x0, y0, x1, y1, thick, c, a);
+  }
+}
+
+// ---------- backdrop: wall, noon-sun window, floor ----------
+vGradient(0, 640, C.wallTop, C.wallBot);
+circle(512, 296, 226, C.sunRing);
+circle(512, 296, 208, C.sun);
+circle(512, 296, 150, [255, 250, 222]);
+line(512, 88, 512, 504, 14, C.sunRing);
+line(304, 296, 720, 296, 14, C.sunRing);
+for (const [x, y] of [[180, 120], [844, 120], [120, 430], [904, 430]] as Pt[])
+  poly([[512, 296], [x - 60, y], [x + 60, y]], [255, 240, 190], 0.16); // light shafts
+vGradient(640, H, C.floor, C.floorDark);
+for (let i = -6; i <= 6; i++) line(512 + i * 46, 640, 512 + i * 190, H, 5, C.floorDark, 0.55);
+for (const y of [700, 790, 900]) line(0, y, W, y, 4, C.floorDark, 0.4);
+
+// cactus houseplants flanking the street, saloon-style
+for (const cx of [86, 938]) {
+  poly([[cx - 42, 660], [cx + 42, 660], [cx + 30, 590], [cx - 30, 590]], [176, 92, 52]);
+  line(cx, 596, cx, 470, 34, [62, 128, 74]);
+  line(cx, 540, cx - 44, 540, 24, [62, 128, 74]); line(cx - 44, 540, cx - 44, 492, 24, [62, 128, 74]);
+  line(cx, 512, cx + 44, 512, 24, [62, 128, 74]); line(cx + 44, 512, cx + 44, 466, 24, [62, 128, 74]);
+}
+
+// ---------- the rug: a western main street in perspective ----------
+const rug: Pt[] = [[252, 648], [772, 648], [936, 1024], [88, 1024]];
+poly(rug, C.rug);
+poly([[286, 668], [738, 668], [876, 1024], [148, 1024]], C.cream);
+poly([[308, 684], [716, 684], [842, 1024], [182, 1024]], C.teal);
+poly([[332, 700], [692, 700], [806, 1024], [218, 1024]], C.rugDark);
+for (let i = 0; i < 5; i++) { // receding diamonds down the middle of the street
+  const t = i / 4, cy = 724 + t * 268, s = 16 + t * 40;
+  poly([[512, cy - s], [512 + s * 0.62, cy], [512, cy + s], [512 - s * 0.62, cy]], C.cream, 0.85);
+}
+for (let x = 120; x <= 904; x += 28) line(x, 1006, x - 8, 1024, 6, C.cream); // fringe
+
+// long noon shadows reaching toward each other
+poly([[300, 830], [560, 884], [560, 916], [250, 872]], C.shadow, 0.35);
+poly([[724, 838], [470, 890], [470, 922], [770, 880]], C.shadow, 0.35);
+ellipse(292, 846, 208, 40, C.shadow, 0.4);
+ellipse(736, 852, 150, 34, C.shadow, 0.4);
+
+// ---------- left rival: robot vacuum gunslinger ----------
+const vx = 292, vy = 730;
+ellipse(vx, vy + 62, 196, 96, C.vacBody);                 // round body, slight perspective
+ellipse(vx, vy + 30, 196, 92, C.vacTop);
+ellipse(vx, vy + 16, 158, 70, [122, 152, 162]);
+ring(vx, vy + 44, 196, 94, 10, C.ink, 0.55);              // bumper rim
+circle(vx - 62, vy - 28, 46, C.vacBody);                  // lidar turret
+circle(vx - 62, vy - 40, 34, C.vacAccent);
+circle(vx - 62, vy - 40, 13, C.ink);
+for (let i = 0; i < 5; i++) circle(vx - 130 + i * 34, vy + 78, 7, C.vacAccent); // status lights
+// cowboy hat, tilted low
+ellipse(vx + 66, vy - 96, 128, 30, C.hat);
+poly([[vx + 2, vy - 98], [vx + 26, vy - 176], [vx + 106, vy - 182], [vx + 130, vy - 98]], C.hat);
+poly([[vx + 8, vy - 118], [vx + 124, vy - 120], [vx + 130, vy - 98], [vx + 2, vy - 98]], C.hatDark);
+ring(vx + 66, vy - 96, 128, 30, 6, C.hatDark, 0.7);
+// glaring eyes under the brim, locked on the sock
+for (const ex of [vx + 92, vx + 152]) {
+  circle(ex, vy - 34, 27, C.white); circle(ex + 11, vy - 32, 12, C.ink);
+  circle(ex + 15, vy - 37, 4, C.white);
+}
+line(vx + 62, vy - 74, vx + 118, vy - 56, 13, C.ink);     // angry brows
+line(vx + 182, vy - 74, vx + 128, vy - 56, 13, C.ink);
+line(vx + 96, vy + 26, vx + 158, vy + 20, 9, C.ink);      // flat grim mouth
+// side brush spread like fingers over the holster
+const bx = vx + 196, by = vy + 96;
+for (let i = 0; i < 7; i++) {
+  const ang = (-70 + i * 24) * Math.PI / 180;
+  line(bx, by, bx + Math.cos(ang) * 86, by + Math.sin(ang) * 86, 9, C.vacAccent);
+  circle(bx + Math.cos(ang) * 90, by + Math.sin(ang) * 90, 8, C.vacAccent);
+}
+circle(bx, by, 22, C.ink); circle(bx, by, 11, C.vacAccent);
+
+// ---------- right rival: one stubborn sock, standing its ground ----------
+const sx = 742;
+// sock silhouette: upright leg, heel bump, toe pointing at the vacuum
+const sockShape: Pt[] = [
+  [sx - 58, 470], [sx + 62, 470], [sx + 62, 700], [sx + 96, 756],
+  [sx + 88, 828], [sx - 118, 842], [sx - 168, 812], [sx - 150, 756],
+  [sx - 58, 716],
+];
+poly(sockShape, C.sock);
+outlinePoly(sockShape, 9, C.ink, 0.65);
+circle(sx - 150, 786, 34, C.sock);                        // rounded toe
+ring(sx - 150, 786, 34, 34, 7, C.ink, 0.5);
+poly([[sx - 58, 470], [sx + 62, 470], [sx + 62, 540], [sx - 58, 540]], C.sockStripe); // cuff stripes
+poly([[sx - 58, 500], [sx + 62, 500], [sx + 62, 518], [sx - 58, 518]], C.cream);
+poly([[sx - 150, 756], [sx - 96, 744], [sx - 92, 838], [sx - 150, 830]], C.sockStripe, 0.9); // toe cap
+// bandana tied round the cuff, knot flying
+poly([[sx - 62, 452], [sx + 66, 452], [sx + 66, 484], [sx - 62, 484]], C.bandana);
+poly([[sx + 62, 458], [sx + 132, 430], [sx + 118, 492], [sx + 64, 484]], C.bandana);
+circle(sx + 66, 468, 15, [28, 84, 86]);
+// glaring eye + brow, arms crossed in defiance
+circle(sx - 18, 596, 30, C.white); circle(sx - 30, 598, 13, C.ink); circle(sx - 34, 592, 4, C.white);
+line(sx - 58, 548, sx + 16, 566, 14, C.ink);
+line(sx - 44, 664, sx + 8, 652, 10, C.ink);               // stubborn flat mouth
+line(sx - 78, 622, sx + 66, 686, 26, C.sock);             // crossed arms
+line(sx - 78, 622, sx + 66, 686, 26, C.ink, 0.18);
+line(sx + 70, 618, sx - 66, 690, 26, C.sock);
+line(sx + 70, 618, sx - 66, 690, 26, C.ink, 0.18);
+circle(sx + 70, 686, 17, C.sock); circle(sx - 70, 690, 17, C.sock);
+
+// ---------- tension: eye-line spark, sweat, dust, lint tumbleweed ----------
+poly([[512, 600], [486, 652], [508, 650], [482, 706], [544, 640], [518, 642], [540, 600]], [250, 196, 44]);
+for (const [x, y, s] of [[452, 560, 1], [566, 548, 0.8], [636, 566, 0.9]] as [number, number, number][]) {
+  poly([[x, y - 26 * s], [x + 15 * s, y + 8 * s], [x - 15 * s, y + 8 * s]], C.sweat);
+  circle(x, y + 10 * s, 15 * s, C.sweat);
+}
+for (const [x, y, r] of [[150, 856, 30], [206, 884, 22], [884, 850, 28], [826, 882, 20], [512, 906, 24]] as [number, number, number][])
+  circle(x, y, r, C.dust, 0.55);
+const tx = 512, ty = 838;                                 // lint tumbleweed mid-street
+for (let i = 0; i < 26; i++) {
+  const a1 = i * 2.39996, r1 = 14 + (i % 5) * 9;
+  const a2 = a1 + 1.9, r2 = 20 + ((i + 2) % 5) * 8;
+  line(tx + Math.cos(a1) * r1, ty + Math.sin(a1) * r1 * 0.82,
+       tx + Math.cos(a2) * r2, ty + Math.sin(a2) * r2 * 0.82, 5, C.lint, 0.9);
+}
+for (const dx of [-86, -64, 64, 86]) ring(tx + dx, ty + 6, 16, 12, 4, C.dust, 0.8); // motion puffs
+
+// vignette
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const d = Math.hypot(x - 512, y - 512) / 724;
+  if (d > 0.72) blend(x, y, C.shadow, Math.min(0.34, (d - 0.72) * 0.9));
+}
+
+// ---------- PNG encoder (no dependencies) ----------
+const crcTable = new Int32Array(256);
+for (let n = 0; n < 256; n++) {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  crcTable[n] = c;
+}
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff;
+  for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function chunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+const raw = Buffer.alloc(H * (1 + W * 3));
+for (let y = 0; y < H; y++) {
+  raw[y * (1 + W * 3)] = 0;
+  Buffer.from(px.buffer, y * W * 3, W * 3).copy(raw, y * (1 + W * 3) + 1);
+}
+const ihdr = Buffer.alloc(13);
+ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4);
+ihdr[8] = 8; ihdr[9] = 2; // 8-bit RGB
+const png = Buffer.concat([
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+  chunk('IHDR', ihdr),
+  chunk('IDAT', deflateSync(raw, { level: 9 })),
+  chunk('IEND', Buffer.alloc(0)),
+]);
+if (png.length > 1048576) throw new Error(`entry.png ${png.length} bytes exceeds 1 MiB gate`);
+const out = process.env.ENTRY_OUT ?? '/output/entry.png';
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, png);
+console.log(`wrote ${out}: ${W}x${H} PNG, ${png.length} bytes, wordless standoff drawn`);
